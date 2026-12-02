@@ -1,0 +1,45 @@
+# Termux/手机专用 profile：只放覆盖项。
+#
+# 依据 codex-rs/config/src/loader/mod.rs:304-306 —— profile-v2 作为
+# "$CODEX_HOME/<name>.config.toml" 叠加在 config.toml 之上，因此这里
+# 只需要写与主配置不同的部分（provider、遥测开关沿用主配置）。
+#
+# 用法：codex -p termux        （等价 --profile termux）
+# 手机上若不想带参数，可把本文件内容并回 ~/.codex/config.toml。
+
+# ===== Termux/手机场景裁剪：与终端无关的能力，收缩模型工具目录与无谓请求 =====
+[features]
+# 桌面/浏览器自动化
+browser_use = false
+browser_use_full_cdp_access = false
+browser_use_external = false
+computer_use = false
+in_app_browser = false
+browser_annotation_api = false
+# 语音与 App 内嵌能力
+in_app_voice = false
+in_app_dictation = false
+in_app_chat = false
+in_app_updates = false
+in_app_local_automation = false
+daemon_auto_start = false
+daemon_updates = false
+# 终端图形
+view_image = false
+image_generation = false
+# 云厂商向导与模型发现
+bedrock_setup_wizard = false
+gcp_setup_wizard = false
+gateway_setup_wizard = false
+api_key_model_discovery = false
+# 插件与市场
+plugins = false
+remote_plugin = false
+plugin_sharing = false
+apps = false
+tool_suggest = false
+
+# 本地 rollout 录制体积上限；上游默认 64 MiB / 256 MiB，手机存储按此收紧
+[rollout_trace]
+max_payload_bytes = 4194304
+max_bytes = 16777216
