@@ -54,6 +54,19 @@ async fn list_models(server: &mut TestAppServer) -> Result<ModelListResponse> {
         .await
 }
 
+/// Bundled fallback entries stay in the catalog as hidden metadata.
+async fn list_models_including_hidden(server: &mut TestAppServer) -> Result<ModelListResponse> {
+    server
+        .request(|request_id| ClientRequest::ModelList {
+            request_id,
+            params: ModelListParams {
+                include_hidden: Some(true),
+                ..Default::default()
+            },
+        })
+        .await
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn model_list_accepts_unchanged_gcp_requirements() -> Result<()> {
     let home = TempDir::new()?;
@@ -400,13 +413,15 @@ async fn model_list_preserves_invalid_startup_config_fallback() -> Result<()> {
         .with_env_overrides(&[("OPENAI_API_KEY", None)])
         .build_initialized_with_timeout(Duration::from_secs(/*secs*/ 60))
         .await?;
-    let initial = list_models(&mut server).await?;
+    let initial = list_models_including_hidden(&mut server).await?;
     assert!(!initial.data.is_empty());
     sign_in(&mut server).await?;
-    assert!(!list_models(&mut server).await?.data.is_empty());
+    assert!(!list_models_including_hidden(&mut server).await?.data.is_empty());
     let id = server.send_logout_account_request().await?;
     let _: LogoutAccountResponse = server.read_response(id).await?;
-    assert!(!list_models(&mut server).await?.data.is_empty());
+    assert!(!list_models_including_hidden(&mut server).await?.data.is_empty());
+    // The fallback is metadata-only: the picker itself offers no built-in models.
+    assert!(list_models(&mut server).await?.data.is_empty());
     Ok(())
 }
 

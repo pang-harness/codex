@@ -27,6 +27,7 @@ use codex_protocol::openai_models::ModelVisibility;
 use codex_protocol::openai_models::ModelsResponse;
 use std::borrow::Cow;
 use std::collections::HashMap;
+use std::collections::HashSet;
 use std::fmt;
 use std::future::Future;
 use std::path::PathBuf;
@@ -764,6 +765,37 @@ impl ModelsManager for OpenAiModelsManager {
         builtin_collaboration_mode_presets()
     }
 
+    /// List picker models without the bundled defaults.
+    ///
+    /// Bundled metadata stays available for model-info lookups and default selection, but it is
+    /// never offered as a selectable model: users add models through their provider catalog or
+    /// `model_catalog_json`.
+    fn list_models(
+        &self,
+        refresh_strategy: RefreshStrategy,
+        http_client_factory: HttpClientFactory,
+    ) -> ModelsManagerFuture<'_, Vec<ModelPreset>> {
+        Box::pin(
+            async move {
+                let catalog = self
+                    .model_catalog_with_origins(refresh_strategy, http_client_factory)
+                    .await;
+                let bundled = bundled_model_slugs(&catalog);
+                let models = catalog
+                    .into_iter()
+                    .map(|entry| Arc::unwrap_or_clone(entry.model))
+                    .collect();
+                let mut presets = self.build_available_models(models);
+                hide_bundled_presets(&mut presets, &bundled);
+                presets
+            }
+            .instrument(tracing::info_span!(
+                "list_models",
+                refresh_strategy = %refresh_strategy
+            )),
+        )
+    }
+
     fn refresh_if_new_etag(
         &self,
         etag: String,
@@ -1287,6 +1319,32 @@ fn default_model_from_available(available: Vec<ModelPreset>) -> String {
         .or_else(|| available.first())
         .map(|model| model.model.clone())
         .unwrap_or_default()
+}
+
+/// Slugs whose metadata came from the bundled catalog rather than the active provider.
+pub fn bundled_model_slugs(catalog: &[CatalogModel]) -> HashSet<String> {
+    catalog
+        .iter()
+        .filter(|entry| entry.origin == ModelOrigin::Bundled)
+        .map(|entry| entry.model.slug.clone())
+        .collect()
+}
+
+/// Keep bundled defaults out of pickers. They stay usable for model-info lookups and as the
+/// implicit default when no custom catalog is configured, but only models the user adds
+/// (provider catalog or `model_catalog_json`) are offered for selection.
+pub fn hide_bundled_presets(presets: &mut [ModelPreset], bundled: &HashSet<String>) {
+    let mut hid_default = false;
+    for preset in presets.iter_mut() {
+        if bundled.contains(&preset.model) {
+            preset.show_in_picker = false;
+            hid_default |= preset.is_default;
+        }
+    }
+    // Only recompute the default when it was one of the hidden bundled defaults.
+    if hid_default {
+        ModelPreset::mark_default_by_picker_visibility(presets);
+    }
 }
 
 fn requested_model_is_available(

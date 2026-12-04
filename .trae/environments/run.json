@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "defaultActionId": "codex-tui",
+  "actions": [
+    {
+      "id": "codex-tui",
+      "name": "Codex TUI",
+      "command": "bash .trae/environments/scripts/run-codex-tui.sh",
+      "cwd": ".",
+      "background": false,
+      "source": "agent",
+      "open": {
+        "type": "terminal"
+      }
+    }
+  ]
+}

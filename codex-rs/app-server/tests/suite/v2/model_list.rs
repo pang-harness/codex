@@ -137,6 +137,10 @@ requires_openai_auth = true
         bundled.into_iter().map(Into::into).collect(),
         /*chatgpt_mode*/ false,
     );
+    // Bundled metadata is never picker-visible: only models the user adds are selectable.
+    for preset in &mut bundled {
+        preset.show_in_picker = false;
+    }
     ModelPreset::mark_default_by_picker_visibility(&mut bundled);
     let mut remote = vec![ModelPreset::from(remote_model)];
     ModelPreset::mark_default_by_picker_visibility(&mut remote);
@@ -262,10 +266,8 @@ fn expected_visible_models() -> Vec<Model> {
 
 #[tokio::test]
 async fn model_list_discovers_https_gateway_preserves_picker_without_catalog() -> Result<()> {
-    let bundled: Vec<_> = expected_visible_models()
-        .into_iter()
-        .map(|model| model.id)
-        .collect();
+    // Without a Codex-format catalog the bundled defaults stay metadata-only, so the picker
+    // advertises no models until the user adds some.
     for response in [
         ResponseTemplate::new(200).set_body_json(json!({
             "object": "list",
@@ -276,7 +278,10 @@ async fn model_list_discovers_https_gateway_preserves_picker_without_catalog() -
         })),
         ResponseTemplate::new(403),
     ] {
-        assert_eq!(https_gateway_picker_ids(response).await?, bundled);
+        assert_eq!(
+            https_gateway_picker_ids(response).await?,
+            Vec::<String>::new()
+        );
     }
     Ok(())
 }

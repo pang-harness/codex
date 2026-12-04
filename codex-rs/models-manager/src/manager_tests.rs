@@ -2017,6 +2017,52 @@ async fn static_manager_reads_latest_auth_mode() {
     );
 }
 
+#[tokio::test]
+async fn list_models_hides_bundled_defaults() {
+    let codex_home = tempdir().expect("temp dir");
+    let endpoint = TestModelsEndpoint::new(Vec::new());
+    let manager = openai_manager_for_tests(codex_home.path().to_path_buf(), endpoint);
+
+    let presets = manager
+        .list_models(RefreshStrategy::Offline, DEFAULT_HTTP_CLIENT_FACTORY)
+        .await;
+
+    assert!(
+        !presets.is_empty(),
+        "bundled metadata should still seed the catalog"
+    );
+    assert!(
+        presets.iter().all(|preset| !preset.show_in_picker),
+        "bundled defaults must never be offered as picker models"
+    );
+    assert_eq!(
+        presets.iter().filter(|preset| preset.is_default).count(),
+        1,
+        "default selection still works without picker models"
+    );
+}
+
+#[tokio::test]
+async fn list_models_keeps_provider_catalog_models_visible() {
+    let codex_home = tempdir().expect("temp dir");
+    let provider_model = remote_model("gateway-model", "Gateway Model", /*priority*/ 0);
+    let endpoint = TestModelsEndpoint::new(vec![vec![provider_model.clone()]]);
+    let manager = openai_manager_for_tests(codex_home.path().to_path_buf(), endpoint);
+
+    let presets = manager
+        .list_models(RefreshStrategy::Online, DEFAULT_HTTP_CLIENT_FACTORY)
+        .await;
+
+    let provider_preset = presets
+        .iter()
+        .find(|preset| preset.model == provider_model.slug)
+        .expect("provider model should be listed");
+    assert!(
+        provider_preset.show_in_picker,
+        "models served by the user's provider stay selectable"
+    );
+}
+
 #[test]
 fn bundled_models_json_roundtrips() {
     let response = crate::bundled_models_response()

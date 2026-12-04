@@ -226,7 +226,11 @@ async fn model_list_leaves_oauth_gateway_after_account_change() -> Result<()> {
     let models: codex_app_server_protocol::ModelListResponse = server
         .request(|request_id| ClientRequest::ModelList {
             request_id,
-            params: codex_app_server_protocol::ModelListParams::default(),
+            params: codex_app_server_protocol::ModelListParams {
+                // The bundled fallback stays metadata-only, so ask for hidden entries too.
+                include_hidden: Some(true),
+                ..Default::default()
+            },
         })
         .await?;
     assert!(!models.data.is_empty());

@@ -12,6 +12,8 @@ use codex_model_provider_info::OPENAI_PROVIDER_ID;
 use codex_models_manager::ModelOrigin;
 use codex_models_manager::manager::RefreshStrategy;
 use codex_models_manager::manager::SharedModelsManager;
+use codex_models_manager::manager::bundled_model_slugs;
+use codex_models_manager::manager::hide_bundled_presets;
 use codex_protocol::openai_models::ModelPreset;
 use codex_utils_absolute_path::AbsolutePathBuf;
 use tokio::sync::Mutex;
@@ -165,6 +167,7 @@ impl ModelCatalog {
                 .map(|(index, entry)| (entry.slug.clone(), index))
                 .collect::<HashMap<_, _>>()
         });
+        let bundled = bundled_model_slugs(&catalog);
         let models = catalog
             .into_iter()
             .map(|entry| Arc::unwrap_or_clone(entry.model))
@@ -174,6 +177,8 @@ impl ModelCatalog {
             // The manager has filtered the models and marked the default using priority.
             presets.sort_by_key(|preset| positions[&preset.model]);
         }
+        // Bundled defaults stay metadata-only; only models the user adds are selectable.
+        hide_bundled_presets(&mut presets, &bundled);
         Ok(presets)
     }
 }
