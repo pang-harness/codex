@@ -1,6 +1,6 @@
-# Codex CLI · Termux / Android 兼容精简版
+# termux-codex
 
-基于 [openai/codex](https://github.com/openai/codex) 的开源 fork，面向 Android Termux 环境做了兼容适配与功能精简。**不接入任何官方模型服务**，仅保留自定义模型（custom provider）接入方式。
+**termux-codex** 是基于 [openai/codex](https://github.com/openai/codex) 的开源 fork，面向 Android Termux 环境做了兼容适配与功能精简。**不接入任何官方模型服务**，仅保留自定义模型（custom provider）接入方式。
 
 - 上游许可：Apache-2.0（见 [LICENSE](LICENSE)）
 - 维护守则与同步策略：见 [AGENTS.md](AGENTS.md)
@@ -22,6 +22,31 @@
 | TLS 根证书 | 系统标准路径 | 优先读取 `$PREFIX` 下 Termux 证书目录 |
 | V8 / code-mode 依赖 | 随 workspace 构建 | 可用 `tools/termux/codex-trim-v8.py` 可逆裁剪（省磁盘与网络） |
 | TUI / app-server / exec / 工具调用 | — | **完整保留** |
+
+## 分支与上游的关系
+
+本仓库唯一主干分支为 `main`，同步推送至 `origin`（gitee）与 `github`（pang-harness）；上游 `upstream`（openai/codex）只读，永不合并其 `main` 开发分支。
+
+```
+openai/codex ────────────────────────────────────────────────（上游，只读）
+  └─ rust-v0.173.0（fcff6f63，稳定 tag，另含 3 个 release 修补）
+  └─ 1df7f6d42b（分支基点：上游 main，版本线 0.174.0，晚于 0.173 发布约 561 个提交）
+       └─ termux-codex main（+7 个 fork 提交 → 当前 HEAD）
+```
+
+fork 相对上游基点 `1df7f6d42b` 的全部独有提交：
+
+| 提交 | 类型 | 内容 |
+|---|---|---|
+| `7f55e0d12a` | feat | 隐藏内置默认模型，不在 `/model` 选择器中显示 |
+| `bef4f73f9b` | docs | 新增 app-server 使用指南（docs/app-server.md） |
+| `53d1845a23` | feat | Android/Termux 平台支持（沙箱跳过、证书、shell、剪贴板、HTTP 路由等） |
+| `6a2b2d20ad` | feat | Termux 兼容完善与版本升级至 0.174.0（`$PREFIX` 证书目录、README 分支说明） |
+| `bafa52e56b` | build | Termux 构建资产：V8 workspace 可逆裁剪 + 精简配置（tools/termux/） |
+| `1f63202afe` | docs | 新增 AGENTS.md（fork 定位、修改守则、稳定版同步策略） |
+| `3d3254a2ab` | docs | README 重写为 fork 定位版本 |
+
+差异规模：**31 个文件，+1658 / −263 行**。集中在 `codex-rs` 的 `exec-server`、`models-manager`、`sandboxing`、`mxc-sandbox`、`http-client`、`network-proxy`、`file-system`、`shell-command`、`tui`、`cli`，外加 `tools/termux/`、`docs/`、`AGENTS.md`、`README.md` 与 `.trae/` 开发配置。逐文件清单与保护规则见 [AGENTS.md](AGENTS.md) 的 Upstream deltas to preserve。
 
 ## 安装与构建
 

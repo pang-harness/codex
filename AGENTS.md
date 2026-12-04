@@ -1,8 +1,9 @@
-# Agents guide — Termux / Android fork of `openai/codex`
+# Agents guide — termux-codex (Termux / Android fork of `openai/codex`)
 
-This repository is a trimmed fork of the upstream [Codex CLI](https://github.com/openai/codex)
-targeted at Termux on Android. It keeps the TUI / app-server / exec pipeline intact but
-drops the pieces that cannot work (or are not wanted) on a phone:
+**termux-codex** is a trimmed fork of the upstream
+[Codex CLI](https://github.com/openai/codex) targeted at Termux on Android. It keeps the
+TUI / app-server / exec pipeline intact but drops the pieces that cannot work (or are not
+wanted) on a phone:
 
 - No bundled model picker entries — users bring their own model through a custom provider.
 - No OS-level sandbox on Android — commands run in `Auto` mode.
@@ -59,8 +60,10 @@ Sync only against upstream **stable releases** — tags matching `rust-v<X.Y.Z>`
 development branch: it moves hundreds of commits between releases and drags unfinished
 APIs into this fork.
 
-Current baseline: `0.174.0`, taken from an upstream `main` commit shortly after
-`rust-v0.173.0`. Align to the `rust-v0.174.x` stable tag at the next sync.
+Current baseline: `0.174.0`, taken from upstream `main` commit `1df7f6d42b` (~561 commits
+after `rust-v0.173.0` on the development line; the fork adds 7 commits on top of it,
+listed in the “分支与上游的关系” section of `README.md`). Align to the `rust-v0.174.x`
+stable tag at the next sync.
 
 Sync procedure:
 
