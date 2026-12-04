@@ -8,8 +8,9 @@ drops the pieces that cannot work (or are not wanted) on a phone:
 - No OS-level sandbox on Android — commands run in `Auto` mode.
 - No ChatGPT / OpenAI OAuth onboarding in the user-facing flows.
 
-Keep changes minimal and rebase-friendly against upstream `main`. Every delta should
-have a Termux-specific reason; do not opportunistically refactor upstream code.
+Keep changes minimal and rebase-friendly against upstream **stable releases** (see
+Upstream sync policy below). Every delta should have a Termux-specific reason; do not
+opportunistically refactor upstream code.
 
 ## Upstream deltas to preserve
 
@@ -50,6 +51,27 @@ These are the intentional divergences. Do **not** revert them when syncing with 
   `codex-config.toml` is a standalone trimmed Termux config (analytics/feedback/otel
   off, `metrics_exporter = "none"`), and `termux.config.toml` is a profile-v2 override
   layer for `codex -p termux` so desktop builds keep the default feature set.
+
+## Upstream sync policy
+
+Sync only against upstream **stable releases** — tags matching `rust-v<X.Y.Z>` with no
+`alpha` / `beta` / `rc` suffix (e.g. `rust-v0.173.0`). Never merge the upstream `main`
+development branch: it moves hundreds of commits between releases and drags unfinished
+APIs into this fork.
+
+Current baseline: `0.174.0`, taken from an upstream `main` commit shortly after
+`rust-v0.173.0`. Align to the `rust-v0.174.x` stable tag at the next sync.
+
+Sync procedure:
+
+1. `git fetch upstream tag rust-vX.Y.Z` (the `upstream` remote points to
+   `openai/codex`).
+2. Rebase the fork commits onto the tag, resolving each item in “Upstream deltas to
+   preserve” by hand — never blanket-accept either side.
+3. Re-verify on a real Termux device: `scripts/setup-termux.sh` builds cleanly, the
+   `/model` picker stays empty without a custom catalog, the sandbox is skipped on
+   Android, certs resolve under `$PREFIX`, and auth falls back to `~/.codex/auth.json`.
+4. Push to `origin` (gitee) and `github` only after every check passes.
 
 ## Model access: custom provider only
 
@@ -93,8 +115,8 @@ that call `chatgpt.com` / `api.openai.com` without an explicit user-configured p
 ## Editing rules for agents
 
 - Prefer `#[cfg(target_os = "android")]` or a narrow runtime check over forking an
-  upstream function. Keep the patch surface small so future `git rebase` onto upstream
-  `main` stays cheap.
+  upstream function. Keep the patch surface small so future `git rebase` onto the next
+  stable tag stays cheap.
 - Do not add new bundled models, provider presets, or an `openai` default provider to
   the picker. Bundled catalog data may only be used internally (lookup / default).
 - Do not gate Termux fixes behind a feature flag that ships off-by-default on desktop —

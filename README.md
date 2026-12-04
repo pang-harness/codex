@@ -1,33 +1,54 @@
-<p align="center"><strong>Codex CLI</strong> is a coding agent from OpenAI that runs locally on your computer.
-<p align="center">
-  <img src="https://github.com/openai/codex/blob/main/.github/codex-cli-splash.png" alt="Codex CLI splash" width="80%" />
-</p>
-</br>
-If you want Codex in your code editor (VS Code, Cursor, Windsurf), <a href="https://developers.openai.com/codex/ide">install in your IDE.</a>
-</br>If you want the desktop app experience, run <code>codex app</code> or visit <a href="https://chatgpt.com/codex?app-landing-page=true">the Codex App page</a>.
-</br>If you are looking for the <em>cloud-based agent</em> from OpenAI, <strong>Codex Web</strong>, go to <a href="https://chatgpt.com/codex">chatgpt.com/codex</a>.</p>
+# Codex CLI · Termux / Android 兼容精简版
 
-## 本分支说明
+基于 [openai/codex](https://github.com/openai/codex) 的开源 fork，面向 Android Termux 环境做了兼容适配与功能精简。**不接入任何官方模型服务**，仅保留自定义模型（custom provider）接入方式。
 
-本仓库是基于 Codex CLI 的 **Termux / Android 兼容分支**，与上游的主要差异：
+- 上游许可：Apache-2.0（见 [LICENSE](LICENSE)）
+- 维护守则与同步策略：见 [AGENTS.md](AGENTS.md)
 
-- **移除内置默认模型渠道**：`/model` 选择器不再展示 bundled 预设模型，只保留自定义模型接入方式。
-- **Android 无沙箱降级**：Termux 上不启用 OS 沙箱，命令以 `Auto` 模式直接执行，`codex sandbox` 子命令不可用。
-- **功能限制**：不支持剪贴板图片粘贴；系统钥匙串不可用时，凭据回退保存到 `~/.codex/auth.json`。
+> 注意：上游官方的安装渠道（`chatgpt.com/codex/install.sh`、npm `@openai/codex`、Homebrew `codex`）安装的是**官方版本**，不包含本仓库的适配，也无法获得本 fork 的行为。请使用本文的构建方式。
 
-### 在 Termux 上构建
+---
+
+## 与上游的差异
+
+| 项目 | 上游 Codex CLI | 本 fork |
+|---|---|---|
+| 内置默认模型选择器 | 展示 bundled 预设模型 | **隐藏**，仅展示自定义目录中的模型 |
+| ChatGPT / OpenAI 官方 API 接入 | 官方登录与 API key 流程 | **不提供**，只走用户自配 `model_providers` |
+| OS 沙箱（Seatbelt / bubblewrap / MXC） | 各平台启用 | **Android 上跳过**，命令以 `Auto` 模式直接执行 |
+| `codex sandbox` 子命令 | 可用 | Termux 构建中不可用 |
+| 剪贴板图片粘贴 | 支持 | **不支持**（Termux 无对应能力） |
+| 凭据存储 | 系统钥匙串优先 | 钥匙串不可用时回退 `~/.codex/auth.json` |
+| TLS 根证书 | 系统标准路径 | 优先读取 `$PREFIX` 下 Termux 证书目录 |
+| V8 / code-mode 依赖 | 随 workspace 构建 | 可用 `tools/termux/codex-trim-v8.py` 可逆裁剪（省磁盘与网络） |
+| TUI / app-server / exec / 工具调用 | — | **完整保留** |
+
+## 安装与构建
+
+### Termux（Android，主要目标）
 
 ```shell
-cd codex-rs
-bash scripts/setup-termux.sh
+git clone https://gitee.com/guodaolinyi/codex.git   # 或 git@github.com:pang-harness/codex.git
+cd codex/codex-rs
+bash scripts/setup-termux.sh                        # 安装依赖并构建 release
 install -Dm755 target/release/codex "$PREFIX/bin/codex"
 ```
 
-### 添加自定义模型
+可选：在受限网络或小存储设备上，构建前先裁掉 V8 相关 workspace 成员（可随时 `revert` 恢复）：
 
-本分支不提供可直接使用的默认模型，需要先配置至少一个自定义模型。
+```shell
+python3 tools/termux/codex-trim-v8.py apply
+```
 
-使用本地模型目录时，`~/.codex/config.toml` 示例：
+### 桌面（Linux / macOS / Windows）
+
+与上游一致（`just` / `cargo` / `pnpm`），平台差异均以 `cfg(target_os = "android")` 或运行时判断隔离，桌面行为不受影响。精简版配置可通过 `codex -p termux`（见 `tools/termux/termux.config.toml`）按需启用。
+
+## 接入自定义模型（唯一方式）
+
+本 fork 不提供可直接使用的默认模型，使用前需配置至少一个自定义 provider。
+
+`~/.codex/config.toml` 示例（本地模型目录）：
 
 ```toml
 model = "my-model"
@@ -70,82 +91,32 @@ wire_api = "responses"
 }
 ```
 
-说明：
+要点：
 
 - 只有 `visibility = "list"` 的模型会进入 `/model` 列表；`priority` 越小越靠前，优先级最高者作为默认模型。
 - 每个模型必须提供 `base_instructions` 或 `model_messages.instructions_template`。
-- 也可以让网关提供目录：在 provider 中设置 `model_catalog_url = "https://gateway.example.com/v1/codex/models"`，返回相同的 catalog JSON（不是公开的 `/v1/models` 格式）。
+- 也可以让网关提供目录：在 provider 中设置 `model_catalog_url = "https://gateway.example.com/v1/codex/models"`，返回相同的 catalog JSON（**不是**公开的 `/v1/models` 格式）。
 - 未配置任何目录时，仍可用 `codex -m <slug>` 或 `codex exec -m <slug>` 显式指定模型。
+
+## 已知限制
+
+- Android 无 OS 级沙箱，命令直接执行，请自行确认执行环境安全。
+- 剪贴板仅支持纯文本，不支持图片粘贴。
+- 无系统钥匙串时凭据以明文保存在 `~/.codex/auth.json`，请使用设备级加密存储。
+
+## 版本策略
+
+- 基线：上游稳定版本 `0.174.0`（紧随 `rust-v0.173.0` 之后的上游发布点）。
+- **只跟进上游 stable release tag（`rust-vX.Y.Z`，不含 alpha/beta/rc）**，不合并上游 `main` 开发分支。
+- 同步流程与兼容性验证清单见 [AGENTS.md](AGENTS.md) 的 Upstream sync policy。
+
+## 文档
+
+- [AGENTS.md](AGENTS.md) — fork 定位、上游差异清单、修改守则（贡献者与 AI agent 必读）
+- [docs/app-server.md](docs/app-server.md) — app-server 使用指南
+- [docs/config.md](docs/config.md) / [docs/install.md](docs/install.md) — 上游通用文档
+- 上游完整文档：<https://developers.openai.com/codex>
 
 ---
 
-## Quickstart
-
-### Installing and running Codex CLI
-
-Run the following on Mac or Linux to install Codex CLI:
-
-```shell
-curl -fsSL https://chatgpt.com/codex/install.sh | sh
-```
-
-Run the following on Windows to install Codex CLI:
-
-```shell
-powershell -ExecutionPolicy ByPass -c "irm https://chatgpt.com/codex/install.ps1 | iex"
-```
-
-The standalone installers download from `https://releases.openai.com/codex` by default and fall back to GitHub Releases if a metadata or asset download is unavailable. To force GitHub Releases, set `CODEX_INSTALLER_USE_RELEASES_OPENAI_COM` to `false` (`0` and `no` are also accepted):
-
-```shell
-curl -fsSL https://chatgpt.com/codex/install.sh | CODEX_INSTALLER_USE_RELEASES_OPENAI_COM=false sh
-```
-
-```powershell
-$env:CODEX_INSTALLER_USE_RELEASES_OPENAI_COM='false'; irm https://chatgpt.com/codex/install.ps1 | iex
-```
-
-Codex CLI can also be installed via the following package managers:
-
-```shell
-# Install using npm
-npm install -g @openai/codex
-```
-
-```shell
-# Install using Homebrew
-brew install --cask codex
-```
-
-Then simply run `codex` to get started.
-
-<details>
-<summary>You can also go to the <a href="https://github.com/openai/codex/releases/latest">latest GitHub Release</a> and download the appropriate binary for your platform.</summary>
-
-Each GitHub Release contains many executables, but in practice, you likely want one of these:
-
-- macOS
-  - Apple Silicon/arm64: `codex-aarch64-apple-darwin.tar.gz`
-  - x86_64 (older Mac hardware): `codex-x86_64-apple-darwin.tar.gz`
-- Linux
-  - x86_64: `codex-x86_64-unknown-linux-musl.tar.gz`
-  - arm64: `codex-aarch64-unknown-linux-musl.tar.gz`
-
-Each archive contains a single entry with the platform baked into the name (e.g., `codex-x86_64-unknown-linux-musl`), so you likely want to rename it to `codex` after extracting it.
-
-</details>
-
-### Using Codex with your ChatGPT plan
-
-Run `codex` and select **Sign in with ChatGPT**. We recommend signing into your ChatGPT account to use Codex as part of your Plus, Pro, Business, Edu, or Enterprise plan. [Learn more about what's included in your ChatGPT plan](https://help.openai.com/en/articles/11369540-codex-in-chatgpt).
-
-You can also use Codex with an API key, but this requires [additional setup](https://developers.openai.com/codex/auth#sign-in-with-an-api-key).
-
-## Docs
-
-- [**Codex Documentation**](https://developers.openai.com/codex)
-- [**Contributing**](./docs/contributing.md)
-- [**Installing & building**](./docs/install.md)
-- [**Open source fund**](./docs/open-source-fund.md)
-
-This repository is licensed under the [Apache-2.0 License](LICENSE).
+本仓库同样基于 [openai/codex](https://github.com/openai/codex)，遵循 Apache-2.0 License，详见 [LICENSE](LICENSE)。
