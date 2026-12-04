@@ -158,11 +158,22 @@ fn platform_cert_file() -> Option<std::path::PathBuf> {
 
 #[cfg(all(unix, not(target_os = "macos")))]
 fn platform_cert_dirs() -> impl Iterator<Item = std::path::PathBuf> {
+    // Termux can be installed under a non-default prefix on rooted setups.
+    // Prefer the live prefix over the embedded /data/data/com.termux default.
+    #[cfg(target_os = "android")]
+    if let Some(prefix) = std::env::var_os("PREFIX") {
+        let candidate = std::path::PathBuf::from(prefix).join("etc/tls/certs");
+        if candidate.exists() {
+            return vec![candidate].into_iter();
+        }
+    }
     PLATFORM_CERTIFICATE_DIRS
         .iter()
         .map(std::path::Path::new)
         .filter(|path| path.exists())
         .map(std::path::Path::to_path_buf)
+        .collect::<Vec<_>>()
+        .into_iter()
 }
 
 #[cfg(all(unix, not(target_os = "macos"), target_os = "linux"))]
@@ -188,6 +199,9 @@ const PLATFORM_CERTIFICATE_DIRS: &[&str] = &["/etc/openssl/certs"];
 #[cfg(all(unix, not(target_os = "macos"), target_os = "aix"))]
 const PLATFORM_CERTIFICATE_DIRS: &[&str] = &["/var/ssl/certs"];
 
+#[cfg(all(unix, not(target_os = "macos"), target_os = "android"))]
+const PLATFORM_CERTIFICATE_DIRS: &[&str] = &["/data/data/com.termux/files/usr/etc/tls/certs"];
+
 #[cfg(all(
     unix,
     not(target_os = "macos"),
@@ -197,7 +211,8 @@ const PLATFORM_CERTIFICATE_DIRS: &[&str] = &["/var/ssl/certs"];
         target_os = "illumos",
         target_os = "solaris",
         target_os = "netbsd",
-        target_os = "aix"
+        target_os = "aix",
+        target_os = "android"
     ))
 ))]
 const PLATFORM_CERTIFICATE_DIRS: &[&str] = &["/etc/ssl/certs"];
