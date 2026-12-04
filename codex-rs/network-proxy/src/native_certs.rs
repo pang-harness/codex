@@ -140,6 +140,15 @@ fn dedupe_certs(result: &mut CertificateResult) {
 
 #[cfg(all(unix, not(target_os = "macos")))]
 fn platform_cert_file() -> Option<std::path::PathBuf> {
+    // Termux can be installed under a non-default prefix on rooted setups.
+    // Prefer the live prefix over the embedded /data/data/com.termux default.
+    #[cfg(target_os = "android")]
+    if let Some(prefix) = std::env::var_os("PREFIX") {
+        let candidate = std::path::PathBuf::from(prefix).join("etc/tls/cert.pem");
+        if candidate.exists() {
+            return Some(candidate);
+        }
+    }
     PLATFORM_CERTIFICATE_FILE_NAMES
         .iter()
         .map(std::path::Path::new)

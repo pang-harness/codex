@@ -84,6 +84,9 @@ impl PastedImages {
 }
 
 #[derive(Debug, Clone)]
+// Android has no clipboard-image backend, so several variants are only
+// constructed on other platforms.
+#[cfg_attr(target_os = "android", allow(dead_code))]
 pub enum PasteImageError {
     ClipboardUnavailable(String),
     NoImage(String),

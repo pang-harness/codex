@@ -60,6 +60,12 @@ pub const MAX_WALK_RESPONSE_BYTES: usize = 4 * 1024 * 1024;
 /// Per-entry or per-error overhead charged to the walk response budget.
 pub const WALK_RESPONSE_ITEM_OVERHEAD_BYTES: usize = 64;
 
+/// Android/Termux has no Codex OS sandbox backend, so filesystem operations
+/// must use direct host access instead of spawning sandboxed helpers.
+const fn has_platform_sandbox() -> bool {
+    !cfg!(target_os = "android")
+}
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct ReadFileOptions {
     pub follow_symlinks: bool,
@@ -399,18 +405,20 @@ impl FileSystemSandboxContext {
 
     /// Whether filesystem reads need a platform sandbox on the selected executor.
     pub fn should_read_from_sandbox(&self) -> bool {
-        !self
-            .permissions
-            .file_system_sandbox_policy()
-            .has_full_disk_read_access_for_convention(self.cwd.infer_path_convention())
+        has_platform_sandbox()
+            && !self
+                .permissions
+                .file_system_sandbox_policy()
+                .has_full_disk_read_access_for_convention(self.cwd.infer_path_convention())
     }
 
     /// Whether filesystem writes need a platform sandbox on the selected executor.
     pub fn should_write_into_sandbox(&self) -> bool {
-        !self
-            .permissions
-            .file_system_sandbox_policy()
-            .has_full_disk_write_access_for_convention(self.cwd.infer_path_convention())
+        has_platform_sandbox()
+            && !self
+                .permissions
+                .file_system_sandbox_policy()
+                .has_full_disk_write_access_for_convention(self.cwd.infer_path_convention())
     }
 
     /// Whether this context selects either supported Windows sandbox implementation.

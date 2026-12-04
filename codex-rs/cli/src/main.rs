@@ -1867,7 +1867,20 @@ async fn dispatch_cli(
                 loader_overrides,
             )
             .await?;
-            #[cfg(not(any(target_os = "macos", target_os = "linux", target_os = "windows")))]
+            #[cfg(target_os = "android")]
+            {
+                let _ = loader_overrides;
+                anyhow::bail!(
+                    "`codex sandbox` is unavailable on Android/Termux because Codex has no OS \
+                     sandbox backend on this platform; run the command directly instead"
+                );
+            }
+            #[cfg(not(any(
+                target_os = "macos",
+                target_os = "linux",
+                target_os = "windows",
+                target_os = "android"
+            )))]
             {
                 let _ = loader_overrides;
                 anyhow::bail!("`codex sandbox` is not supported on this operating system");

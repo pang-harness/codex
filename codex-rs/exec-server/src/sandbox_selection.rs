@@ -42,9 +42,17 @@ pub(crate) fn sandbox_selection(
             );
         }
     };
+    // Android/Termux has no OS sandbox backend. Use `Auto` there so local
+    // execution degrades to an unsandboxed launch instead of failing every
+    // command with `SandboxUnavailable`.
+    let preference = if cfg!(target_os = "android") {
+        SandboxablePreference::Auto
+    } else {
+        SandboxablePreference::Require
+    };
     (
         SandboxSelection::Platform {
-            preference: SandboxablePreference::Require,
+            preference,
             windows_sandbox,
         },
         level,

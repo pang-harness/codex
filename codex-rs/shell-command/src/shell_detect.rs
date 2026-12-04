@@ -219,6 +219,15 @@ fn get_shell_path(
         return Some(path);
     }
 
+    // Termux installs shells under `$PREFIX/bin`, which may not be on PATH
+    // when Codex is launched from an unusual wrapper.
+    #[cfg(target_os = "android")]
+    if let Some(prefix) = std::env::var_os("PREFIX")
+        && let Some(path) = file_exists(&PathBuf::from(prefix).join("bin").join(binary_name))
+    {
+        return Some(path);
+    }
+
     for path in fallback_paths {
         if let Some(path) = file_exists(std::path::Path::new(path)) {
             return Some(path);
@@ -332,9 +341,18 @@ pub fn ultimate_fallback_shell() -> DetectedShell {
             shell_path: PathBuf::from("cmd.exe"),
         }
     } else {
+        // Android has no `/bin/sh`; Termux provides sh under `$PREFIX/bin` and the
+        // platform fallback is `/system/bin/sh`.
+        #[cfg(target_os = "android")]
+        let shell_path = std::env::var_os("PREFIX")
+            .map(|prefix| PathBuf::from(prefix).join("bin").join("sh"))
+            .filter(|path| path.is_file())
+            .unwrap_or_else(|| PathBuf::from("/system/bin/sh"));
+        #[cfg(not(target_os = "android"))]
+        let shell_path = PathBuf::from("/bin/sh");
         DetectedShell {
             shell_type: ShellType::Sh,
-            shell_path: PathBuf::from("/bin/sh"),
+            shell_path,
         }
     }
 }

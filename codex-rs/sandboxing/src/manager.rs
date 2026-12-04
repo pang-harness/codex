@@ -417,8 +417,10 @@ impl SandboxManager {
         get_platform_sandbox(windows_sandbox_type != SandboxType::None).unwrap_or(SandboxType::None)
     }
 
-    /// Returns whether the request needs a sandbox, independently of whether
-    /// this host can provide a concrete sandbox implementation.
+    /// Returns whether the request needs a sandbox on this host.
+    ///
+    /// `Auto` resolves to `false` on platforms without a supported sandbox backend
+    /// (Android/Termux). `Require` still returns `true` so explicit demands can fail.
     pub fn should_sandbox(
         &self,
         permission_profile: &PermissionProfile,
@@ -429,6 +431,11 @@ impl SandboxManager {
             SandboxablePreference::Forbid => false,
             SandboxablePreference::Require => true,
             SandboxablePreference::Auto => {
+                // Android/Termux has no supported OS sandbox backend. Treat sandbox
+                // selection as unavailable instead of requesting a helper that cannot run.
+                if cfg!(target_os = "android") {
+                    return false;
+                }
                 let (file_system_policy, network_policy) =
                     permission_profile.to_runtime_permissions();
                 should_require_platform_sandbox_for_convention(
